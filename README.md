@@ -1,4 +1,4 @@
-# IPK24CHAT_client
+# IPK24CHAT_server
 - Autor: Radek Janečka
 - email: xjanec34@stud.fit.vutbr.cz
 - datum: 27. 3. 2024
