@@ -168,23 +168,10 @@ Args parse_client_args(int argc, char *argv[]){
 Args parse_server_args(int argc, char *argv[]){
   Args args;
   args.remoteHost.sin_addr.s_addr = INADDR_ANY;
-  string protocol;
-  const char* opts = "t:l:p:d:r:h";
+  const char* opts = "l:p:d:r:h";
   int opt;
   while ((opt = getopt(argc, argv, opts)) != -1) {
     switch (opt) {
-      case 't':
-        protocol = str::toLower(optarg);
-        if(protocol == "tcp"){
-          args.socketType = SOCK_STREAM;
-        }
-        else if(protocol == "udp"){
-          args.socketType = SOCK_DGRAM;
-        }
-        else{
-          io::exitInternalError("Invalid transport protocol");
-        }
-        break;
       case 'l':
         args.hostname_ipaddress = optarg;
         inet_aton(optarg, &args.remoteHost.sin_addr);
@@ -210,12 +197,9 @@ Args parse_server_args(int argc, char *argv[]){
         std::cout << "  -h               Prints program help output and exits" << std::endl;
         exit(EXIT_SUCCESS);
       default:
-        string err = "Usage: " + string(argv[0]) + " -t <protocol> [-l <listening_address>] [-p <port>] [-d <timeout>] [-r <retries>] [-h]";
+        string err = "Usage: " + string(argv[0]) + " [-l <listening_address>] [-p <port>] [-d <timeout>] [-r <retries>] [-h]";
         io::exitInternalError(err);
     }
-  }
-  if(protocol.empty()){
-    io::exitInternalError("No transport protocol was selected.");
   }
   return args;
 }

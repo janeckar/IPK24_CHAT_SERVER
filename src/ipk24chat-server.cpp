@@ -7,9 +7,11 @@
 #include <csignal>
 #include "../include/helpful_functions.h"
 #include "../include/logic_loop.h"
+#include "../include/IO.h"
 
 
 bool wasSigint = false;
+bool io::debug = false;
 
 int main(int argc, char* argv[]){
   // main body
