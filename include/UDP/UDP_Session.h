@@ -48,15 +48,15 @@ class UDP_Session : public Session {
      * so it is possible to retransmit this packet if no packet is received
      * @param transmission reference to a transmission class
      */
-    virtual void HandleCommand(Command & strCmd, UDP_Transmission & transmission);
-    virtual void HandleSessionStart(UDP_Transmission & transmission);
-    virtual void HandleSessionAuth(UDP_Transmission & transmission);
-    virtual void HandleSessionAuthorized(UDP_Transmission & transmission);
-    virtual void HandleSessionError(UDP_Transmission & transmission);
-    virtual void HandleSessionBye(UDP_Transmission & transmission);
-    virtual void HandleSessionEnd(UDP_Transmission & transmission);
-    virtual void HandleSessionTimeout(Command & commands, UDP_Transmission & transmission);
-    virtual void HandleSigint(UDP_Transmission & transmission);
+    void HandleCommand(Command & strCmd, UDP_Transmission & transmission);
+    void HandleSessionStart(UDP_Transmission & transmission);
+    void HandleSessionAuthorized(UDP_Transmission & transmission);
+    void HandleSessionAuth(UDP_Transmission & transmission);
+    void HandleSessionError(UDP_Transmission & transmission);
+    void HandleSessionBye(UDP_Transmission & transmission);
+    void HandleSessionEnd(UDP_Transmission & transmission);
+    void HandleSessionTimeout(Command & commands, UDP_Transmission & transmission);
+    void HandleSigint(UDP_Transmission & transmission);
 
     /**
      * @brief Reads from recvBuffer and returns packet class.
@@ -66,7 +66,7 @@ class UDP_Session : public Session {
      * it is in not a good format
      */
     static std::unique_ptr<UDP_Packet> ReadIncomingPacket(const vector<unsigned char> & buffer);
-    static void PrintReceivedPacket(UDP_Packet* receivedPacket);
+    virtual void PrintReceivedPacket(UDP_Packet* receivedPacket);
 };
 
 

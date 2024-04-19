@@ -10,6 +10,7 @@
 #include <sys/types.h>
 #include <unistd.h>
 #include <getopt.h>
+#include <sys/epoll.h>
 #include "../include/helpful_functions.h"
 #include "../include/Str.h"
 #include "../include/IO.h"
@@ -21,7 +22,7 @@ int connectClientSocket(Args & args){
   addrinfo* result, *result_ptr;
   addrinfo hints{.ai_family = AF_INET,
                  .ai_socktype = args.socketType};
-  string str_server_port = to_string(ntohs(args.remoteHost.sin_port));
+  string str_server_port = to_string(ntohs(args.serverAddr.sin_port));
   int status = getaddrinfo(args.hostname_ipaddress.c_str(), str_server_port.c_str(), &hints, &result);
   if(status != 0){
     string err = "getaddrinfo: " + string(gai_strerror(status));
@@ -48,7 +49,7 @@ int connectClientSocket(Args & args){
         }
       }
       auto sa_in = reinterpret_cast<const sockaddr_in*>(result_ptr->ai_addr);
-      args.remoteHost.sin_addr = sa_in->sin_addr;
+      args.serverAddr.sin_addr = sa_in->sin_addr;
       break; // Success
     }
     close(sock);
@@ -77,7 +78,7 @@ int prepareWelcomeSocket(Args & args) {
     }
   }
 
-  if(bind(welcome_sock, (const sockaddr*) &args.remoteHost, sizeof(args.remoteHost)) < 0){
+  if(bind(welcome_sock, (const sockaddr*) &args.serverAddr, sizeof(args.serverAddr)) < 0){
     close(welcome_sock);
     io::exitInternalError("bind failed.");
   }
@@ -92,6 +93,21 @@ int prepareWelcomeSocket(Args & args) {
   }
 
   return welcome_sock;
+}
+
+int createUDPConnectionSocket(){
+  sockaddr_in serverAddr = {.sin_family = AF_INET, .sin_port = ANY_PORT, .sin_addr = {.s_addr = INADDR_ANY}};
+  int connection_sock = socket(AF_INET, SOCK_DGRAM, 0);
+  if(connection_sock == -1){
+    io::exitInternalError("socket function failed.");
+  }
+
+  if(bind(connection_sock, (const sockaddr*) &serverAddr, sizeof(serverAddr)) < 0){
+    close(connection_sock);
+    io::exitInternalError("bind failed.");
+  }
+
+  return connection_sock;
 }
 
 void setSocketTimeout(const Args & args, int sockfd){
@@ -128,7 +144,7 @@ Args parse_client_args(int argc, char *argv[]){
         args.hostname_ipaddress = optarg;
         break;
       case 'p':
-        args.remoteHost.sin_port = htons(stoi(optarg));
+        args.serverAddr.sin_port = htons(stoi(optarg));
         break;
       case 'd':
         args.udp_timeout = stoi(optarg);
@@ -167,17 +183,17 @@ Args parse_client_args(int argc, char *argv[]){
 
 Args parse_server_args(int argc, char *argv[]){
   Args args;
-  args.remoteHost.sin_addr.s_addr = INADDR_ANY;
+  args.serverAddr.sin_addr.s_addr = INADDR_ANY;
   const char* opts = "l:p:d:r:h";
   int opt;
   while ((opt = getopt(argc, argv, opts)) != -1) {
     switch (opt) {
       case 'l':
         args.hostname_ipaddress = optarg;
-        inet_aton(optarg, &args.remoteHost.sin_addr);
+        inet_aton(optarg, &args.serverAddr.sin_addr);
         break;
       case 'p':
-        args.remoteHost.sin_port = htons(stoi(optarg));
+        args.serverAddr.sin_port = htons(stoi(optarg));
         break;
       case 'd':
         args.udp_timeout = stoi(optarg);
@@ -202,4 +218,19 @@ Args parse_server_args(int argc, char *argv[]){
     }
   }
   return args;
+}
+
+int epoll_add(int epollfd, int fd, uint32_t events){
+  epoll_event epollEvent = {.events = events, .data = {.fd = fd}};
+  return epoll_ctl(epollfd, EPOLL_CTL_ADD, fd, &epollEvent);
+}
+
+int epoll_rm(int epollfd, int fd){
+  epoll_event epollEvent = {.data = {.fd = fd}};
+  return epoll_ctl(epollfd, EPOLL_CTL_DEL, fd, &epollEvent);
+}
+
+int epoll_mod(int epollfd, int fd, uint32_t events){
+  epoll_event epollEvent = {.events = events, .data = {.fd = fd}};
+  return epoll_ctl(epollfd, EPOLL_CTL_MOD, fd, &epollEvent);
 }

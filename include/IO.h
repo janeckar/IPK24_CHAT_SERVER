@@ -26,6 +26,8 @@ namespace io {
     void printBye(uint16_t msgID);
     void printBye();
     void printSentPrefix();
+    void printRecvPrefix();
+    void printAddress(sockaddr_in address);
     void printCommandHelp();
     void printCommandTestHelp();
     void printDbg(const std::string & error);

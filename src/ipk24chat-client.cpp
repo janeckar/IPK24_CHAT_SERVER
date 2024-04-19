@@ -29,7 +29,5 @@ int main(int argc, char *argv[]) {
     TCP_Client_loop(sock);
   }
 
-  close(sock);
-
   return 0;
 }

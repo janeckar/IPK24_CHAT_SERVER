@@ -23,16 +23,16 @@ void UDP_Client_loop(Args args, int sockfd);
 void TCP_Client_loop(int sockfd);
 
 /**
- * Main loop which handles udp demo server logic
+ * Main loop which handles udp server logic
  * @param args Arguments from command line
  * @param welcome_sock already bound to local interface
  */
-void UDP_DemoServer_loop(Args args, int welcome_sock);
+void UDP_Server_loop(Args args, int welcome_sock);
 
 /**
- * Main loop which handles tcp logic
+ * Main loop which handles tcp server logic
  * @param sockfd welcome socket listening for connections
  */
-void TCP_DemoServer_loop(int sockfd);
+void TCP_Server_loop(int sockfd);
 
 #endif //IPK24_CHAT_CLIENT_LOGIC_LOOP_H

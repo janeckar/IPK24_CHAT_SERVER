@@ -65,7 +65,7 @@ void UDP_Session::HandleCommand(Command & cmd, UDP_Transmission &transmission) {
 }
 
 void UDP_Session::HandleSessionStart(UDP_Transmission & transmission) {
-  if(!transmission.ReceivePacket()) {
+  if(!transmission.ReceivePacketCheckAddr()) {
     return;
   }
   try { // checking received packets

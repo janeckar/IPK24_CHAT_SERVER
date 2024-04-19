@@ -14,6 +14,7 @@ namespace str {
     const int SECRET_MAXLENGTH = 128;
     const int USERNAME_DISPLAYNAME_CHANNELID_MAXLENGTH = 20;
     const int MESSAGE_CONTENT_MAXLENGTH = 1400;
+    const uint32_t  PRINT_LENGHT_OF_MSG_CONTENT = 10;
 
     /**
      * @brief Converts string to upper case
@@ -37,6 +38,8 @@ namespace str {
      *         on Fail empty string
      */
     std::string getTCPMessage(std::string & input);
+
+    std::string getShorterString(const std::string &input, uint32_t newLength);
 
     /**
      * Reads word from index inside of a input string

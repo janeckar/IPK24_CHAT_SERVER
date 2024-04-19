@@ -11,7 +11,7 @@
 UDP_REPLY_Packet::UDP_REPLY_Packet(unsigned short msgId, bool result, unsigned short refMsgId,
                                    std::string &msgContents) {
   msg_id = msgId;
-  result = result;
+  this->result = result;
   ref_msg_id = refMsgId;
   msg_contents = msgContents;
 }
