@@ -14,7 +14,7 @@
 namespace io {
     extern bool debug;
     // output
-    void printIncomingError(const std::string & displayName, const std::string & messageContent);
+    void printErrorMsg(const std::string & displayName, const std::string & messageContent);
     void printInternalError(const std::string & errorMsg);
     void printMessage(const std::string & displayName, const std::string & messageContent);
     void printReply(bool result, const std::string & reason);

@@ -18,7 +18,7 @@ void io::printInternalError(const std::string &errorMsg) {
   cerr << "ERR: " << errorMsg << endl;
 }
 
-void io::printIncomingError(const std::string &displayName, const std::string &messageContent) {
+void io::printErrorMsg(const std::string &displayName, const std::string &messageContent) {
   string msgShort = str::getShorterString(messageContent, str::PRINT_LENGHT_OF_MSG_CONTENT);
   cout << "ERR" << " DisplayName=" << displayName << " MessageContents=" << msgShort << "..." << endl;
 }
@@ -66,7 +66,7 @@ void io::printSentPrefix() {
   cout << "SENT";
 }
 
-void printRecvPrefix(){
+void io::printRecvPrefix(){
   cout << "RECV";
 }
 
