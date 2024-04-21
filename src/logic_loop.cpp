@@ -9,12 +9,11 @@
 #include <sys/epoll.h>
 #include <unordered_map>
 #include "../include/logic_loop.h"
-#include "../include/helpful_functions.h"
 #include "../include/UDP/UDP_Transmission.h"
 #include "../include/UDP/UDP_Session.h"
 #include "../include/UDP/UDP_Server_Session.h"
 #include "../include/Command.h"
-#include "../include/Command_Test.h"
+#include "../include/ChannelManager.h"
 #include "../include/IO.h"
 #include "../include/TCP/TCP_Packet.h"
 #include "../include/TCP/TCP_Session.h"
@@ -140,20 +139,13 @@ void TCP_Client_loop(int sockfd){
 
 void UDP_Server_loop(Args args, int welcome_sock) {
   setSocketTimeout(args, welcome_sock);
-  UDP_Transmission transmission(args, welcome_sock);
-  const int MAX_NUM_EVENTS = 20;
+  UDP_Transmission w_transmission(args, welcome_sock);
   epoll_event events[MAX_NUM_EVENTS];
-
-  struct FDesc {
-      unordered_map<int, shared_ptr<UDP_Server_Session>> sockets;
-      unordered_map<int, shared_ptr<UDP_Server_Session>> timers;
-  };
   FDesc filedesc;
-
-  //UDP_Server_Session session(args.remoteHost, args.udp_retransmissions, welcome_sock);
-  // welcome socket cannot have a session will be created after it receives a packet
+  ChannelManager channelManager;
 
   int epollfd = epoll_create1(0);
+  filedesc.epollfd = epollfd;
   if (epollfd == -1) {
     // TODO close all file descriptors and dealocate or use shared poiters to the sessions
     io::exitInternalError("epoll_create1 failed");
@@ -164,9 +156,7 @@ void UDP_Server_loop(Args args, int welcome_sock) {
     io::exitInternalError("epoll_ctl failed");
   }
 
-
   int epollResult;
-  int timeout;
   while (true) { // until sigint was not received and handled
     epollResult = epoll_wait(epollfd, events, MAX_NUM_EVENTS, -1);
     if (wasSigint) {
@@ -175,59 +165,31 @@ void UDP_Server_loop(Args args, int welcome_sock) {
     } else if (epollResult == -1) {
       close(welcome_sock); // todo close all other descriptors
       io::exitInternalError("poll function failed.");
-    } else if (epollResult == 0) { // timeout occurred
-//      session.HandleSessionTimeout(transmission);
     }
     // some of the file descriptors is ready to be read
-    for (unsigned int i = 0; i < MAX_NUM_EVENTS && epollResult > 0; i++) {
+    for (unsigned int i = 0; i < epollResult; i++) {
       if (!(events[i].events & EPOLLIN)) {
         io::exitInternalError("events returned not EPOLLIN");
       }
-      epollResult--;
       if (events[i].data.fd == welcome_sock) { // receive new connection packet
-        if(!transmission.ReceivePacket()){
-          continue;
-        }
-        try{
-          auto recvPacket =  UDP_Session::ReadIncomingPacket(transmission.GetReceivedBuffer());
-          int newSock = createUDPConnectionSocket();
-          auto ptrsession = make_shared<UDP_Server_Session>(transmission.GetRemoteHostAddress(),
-                                                            transmission.GetUdpRetransmissions(), newSock);
-          filedesc.sockets[newSock] = ptrsession;
-          epoll_add(epollfd, newSock, EPOLLIN);
-          int timerfd = ptrsession->GetTimerfd();
-          filedesc.timers[timerfd] = ptrsession;
-          epoll_add(epollfd, timerfd, EPOLLIN);
-
-
-          if(!(recvPacket->GetErrors() & UDP_Packet::Errors::E_MISSING_MSG_ID)){
-            // send confirm packet
-          }
-          if(recvPacket->AnyError()){
-            // send error and not a reply
-          }
-          if(recvPacket->GetPacketType() == Packet::AUTH){
-            auto authPacket = dynamic_cast<UDP_AUTH_Packet*>(recvPacket.get());
-
-            ptrsession->SetDisplayName(authPacket->GetDisplayName());
-
-
-
-          }
-        } catch(const std::logic_error & e){
-          // handle error not known packet, send error packet
-        }
-      } else {
-        auto sessionState = 6; //session.GetState();
-        if (sessionState == Session::START || sessionState == Session::AUTH) {
-//          session.HandleSessionStart(transmission);
-        } else if (sessionState == Session::OPEN) {
-//          session.HandleSessionAuthorized(transmission);
+        UDP_Server_Session::HandleConnectionPacket(w_transmission, filedesc);
+      } else if (filedesc.udpSockets.find(events[i].data.fd) != filedesc.udpSockets.end()) { // handle received packet
+        auto session = filedesc.udpSockets.at(events[i].data.fd);
+        auto sessionState = session->GetState();
+//        if (sessionState == Session::START || sessionState == Session::AUTH) {
+//          session.HandleSessionStart(transmission); }
+        if (sessionState == Session::OPEN) {
+          session->HandleSessionAuthorized();
         } else if (sessionState == Session::ERROR) {
-//          session.HandleSessionError(transmission);
+          session->HandleSessionError();
         } else if (sessionState == Session::BYE) {
-//          session.HandleSessionBye(transmission);
+          session->HandleSessionBye();
+        } else if (sessionState == Session::END){
+          session->HandleSessionEnd();
         }
+      } else if (filedesc.timers.find(events[i].data.fd) != filedesc.timers.end()){ // handle timeout
+        auto session = filedesc.timers.at(events[i].data.fd);
+        session->HandleSessionTimeout(filedesc);
       }
     }
   }
@@ -235,5 +197,5 @@ void UDP_Server_loop(Args args, int welcome_sock) {
 
 
 void TCP_Server_loop(int sockfd) {
-
+  while(true);
 }

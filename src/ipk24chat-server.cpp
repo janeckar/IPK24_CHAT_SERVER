@@ -20,20 +20,20 @@ int main(int argc, char* argv[]){
   Args args = parse_server_args(argc, argv);
 
   int sockfd;
-  int pid = fork();
-  if(pid == 0) { // new process
+//  int pid = fork();
+//  if(pid == 0) { // new process
     args.socketType = SOCK_DGRAM;
     sockfd = prepareWelcomeSocket(args);
     UDP_Server_loop(args, sockfd);
 //    close(sockfd);
 //    exit(EXIT_SUCCESS);
-  } else if(pid > 0){
-    args.socketType = SOCK_STREAM;
-    sockfd = prepareWelcomeSocket(args);
-    TCP_Server_loop(sockfd);
-  } else{
-    io::exitInternalError("fork failed");
-  }
+//  } else if(pid > 0){
+//    args.socketType = SOCK_STREAM;
+//    sockfd = prepareWelcomeSocket(args);
+//    TCP_Server_loop(sockfd);
+//  } else{
+//    io::exitInternalError("fork failed");
+//  }
 
   return 0;
 }

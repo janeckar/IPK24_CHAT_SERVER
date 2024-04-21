@@ -19,8 +19,9 @@ class UDP_REPLY_Packet : public UDP_Packet {
     uint16_t GetRefMsgId() { return ref_msg_id; };
     const string & GetMsgContents() { return msg_contents; };
 
-    UDP_REPLY_Packet(unsigned short msgId, bool result, unsigned short refMsgId, string &msgContents);
+    UDP_REPLY_Packet(unsigned short msgId, bool result, unsigned short refMsgId, const string &msgContents);
     explicit UDP_REPLY_Packet(const vector<unsigned char> &new_buffer);
+    ~UDP_REPLY_Packet() override = default;
     void WritePacketContent() override;
     void ReadPacketContent() override;
     [[nodiscard]] Type GetPacketType() const override;

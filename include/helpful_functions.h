@@ -11,6 +11,8 @@
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <string>
+#include <unordered_map>
+#include <memory>
 
 const int NUM_OF_FILE_DESCRIPTORS = 2;
 const uint16_t IPK24CHAT_SERVER_PORT = 4567;
@@ -18,6 +20,7 @@ const uint32_t IPK24CHAT_DEFAULT_TIMEOUT = 250; // ms
 const uint16_t IPK24CHAT_DEFAULT_RETRANSMISSIONS = 3;
 const int MAX_PACKET_LENGHT = 1500;
 const int ANY_PORT = 0;
+const int MAX_NUM_EVENTS = 20;
 
 struct Args {
     struct sockaddr_in serverAddr = {.sin_family = AF_INET, .sin_port = htons(IPK24CHAT_SERVER_PORT)};
@@ -25,6 +28,16 @@ struct Args {
     std::string hostname_ipaddress;
     int udp_timeout = IPK24CHAT_DEFAULT_TIMEOUT;
     u_int16_t udp_retransmissions = IPK24CHAT_DEFAULT_RETRANSMISSIONS;
+};
+
+class UDP_Server_Session;
+class TCP_Session;
+
+struct FDesc {
+    std::unordered_map<int, std::shared_ptr<UDP_Server_Session>> udpSockets;
+    std::unordered_map<int, std::shared_ptr<UDP_Server_Session>> timers;
+    std::unordered_map<int, std::shared_ptr<TCP_Session>> tcpSockets;
+    int epollfd;
 };
 
 extern bool wasSigint;

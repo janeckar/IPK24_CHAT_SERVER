@@ -50,6 +50,7 @@ class UDP_Transmission {
     void ClearWaitingAny() { waitingAny = false; };
     uint16_t GetSentPacketMsgID() { return sentPacket->GetMsgId(); };
     sockaddr_in GetRemoteHostAddress() { return remoteHost; };
+    int GetSocketFD() { return sockfd; };
     /**
      * Send packet just one time
      * @param packet packet to be sent
