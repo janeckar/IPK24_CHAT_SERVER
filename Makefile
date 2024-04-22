@@ -32,7 +32,7 @@ ipk24chat-server: $(OBJ_DEMO_SERVER)
 .PHONY: clean
 
 archive:
-	zip -r xjanec34.zip LICENSE Makefile README.md CHANGELOG.md src/ include/ test/ img/
+	zip -r xjanec34.zip LICENSE Makefile README.md CHANGELOG.md src/ include/ img/
 
 doxygen:
 	doxygen Doxyfile
