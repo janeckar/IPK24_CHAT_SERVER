@@ -39,5 +39,5 @@ Packet::Type UDP_ERR_Packet::GetPacketType() const {
 }
 
 void UDP_ERR_Packet::PrintPacket() const {
-  io::printIncomingError(display_name, msg_contents);
+  io::printErrorMsg(display_name, msg_contents);
 }

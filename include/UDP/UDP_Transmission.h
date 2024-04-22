@@ -14,6 +14,7 @@
 #include <netdb.h>
 #include <vector>
 #include <memory>
+#include <queue>
 #include "../helpful_functions.h"
 #include "UDP_Packet.h"
 
@@ -24,31 +25,43 @@ class UDP_Transmission {
     const u_int16_t udpRetransmissions;
     vector<unsigned char> recvBuffer;
     unique_ptr<UDP_Packet> sentPacket = nullptr;
+    queue<unique_ptr<UDP_Packet>> packetsQueue;
     bool sending = false;
     bool waitingReply = false;
     bool waitingAny = false;
     int tries = 0; // 0 ... all tries were used, N > 0 ... have N tries to send packet
-    struct sockaddr_in remoteHostOld{};
-    struct sockaddr_in remoteHost{};
+    sockaddr_in remoteHostOld{};
+    sockaddr_in remoteHost{};
     int sockfd;
   public:
     UDP_Transmission(const Args & args, int sock_fd);
-    UDP_Transmission(struct sockaddr_in remote_host, uint16_t udp_retransmission, int sock_fd);
+    UDP_Transmission(sockaddr_in remote_host, uint16_t udp_retransmission, int sock_fd);
+    ~UDP_Transmission();
     vector<unsigned char> GetReceivedBuffer() { return recvBuffer; };
     [[nodiscard]] u_int16_t GetUdpRetransmissions() const { return udpRetransmissions; };
     [[nodiscard]] bool IsSending() const { return sending; };
     [[nodiscard]] bool IsWaitingReply() const { return waitingReply; };
     [[nodiscard]] bool IsWaitingAny() const { return waitingAny; };
+    [[nodiscard]] bool IsPacketQueueEmpty() const { return packetsQueue.empty(); };
     void DecreseTries() { tries--; };
     void SetWaitingForReply() { waitingReply = true; };
     void ClearWaitingForReply() { waitingReply = false; };
     [[nodiscard]] bool IsGood() const { return tries > 0; };
     void SetPacketToBeSend(unique_ptr<UDP_Packet> packet);
     void ClearPacketToBeSent() { sending = false; };
+    /**
+     * @brief send or appends packet to queue
+     * @param packet to be send
+     * @return true if the packet was sent
+     */
+    bool AppendToQueueOrSendPacketWithTries(unique_ptr<UDP_Packet> packet);
+    void ClearPacketQueue() { packetsQueue = queue<unique_ptr<UDP_Packet>>(); };
+    void SendPacketFromQueueWithTries();
     void SetWaitingAny();
     void ClearWaitingAny() { waitingAny = false; };
     uint16_t GetSentPacketMsgID() { return sentPacket->GetMsgId(); };
-    struct sockaddr_in GetRemoteHostAddress() { return remoteHost; };
+    sockaddr_in GetRemoteHostAddress() { return remoteHost; };
+    int GetSocketFD() { return sockfd; };
     /**
      * Send packet just one time
      * @param packet packet to be sent
@@ -62,6 +75,11 @@ class UDP_Transmission {
      * Method which purpose is to receive packet from known address,
      * checks address but not the ports.
      * @return true if the packet was sent from right address and if it gets packet
+     */
+    bool ReceivePacketCheckAddr();
+    /**
+     * Method which purpose is to receive packet from any address.
+     * @return true if it was successful and got packet
      */
     bool ReceivePacket();
     /**

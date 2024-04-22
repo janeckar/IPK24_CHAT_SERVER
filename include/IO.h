@@ -14,7 +14,7 @@
 namespace io {
     extern bool debug;
     // output
-    void printIncomingError(const std::string & displayName, const std::string & messageContent);
+    void printErrorMsg(const std::string & displayName, const std::string & messageContent);
     void printInternalError(const std::string & errorMsg);
     void printMessage(const std::string & displayName, const std::string & messageContent);
     void printReply(bool result, const std::string & reason);
@@ -26,6 +26,8 @@ namespace io {
     void printBye(uint16_t msgID);
     void printBye();
     void printSentPrefix();
+    void printRecvPrefix();
+    void printAddress(sockaddr_in address);
     void printCommandHelp();
     void printCommandTestHelp();
     void printDbg(const std::string & error);

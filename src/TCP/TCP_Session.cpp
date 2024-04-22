@@ -33,7 +33,7 @@ void TCP_Session::SendByePacket(TCP_Packet &sentPacket, TCP_Transmission &transm
 }
 
 void TCP_Session::SendErrPacket(TCP_Packet &sentPacket, TCP_Transmission &transmission, const string & errMsg){
-  sentPacket.SetErrPacket(displayName, errMsg);
+  sentPacket.SetErrPacket(clientDisplayName, errMsg);
   sentPacket.WritePacketContent();
   transmission.SendPacket(sentPacket);
 }
@@ -48,7 +48,7 @@ void TCP_Session::HandleCommand(Command & cmd, TCP_Packet & sentPacket, TCP_Tran
     io::printInternalError("Type '/help' for supported Commands.");
   } else if (cmdType == Command::C_RENAME) { // Handle rename command
     auto renameArgs = cmd.GetRenameArgs();
-    displayName = renameArgs.displayName;
+    clientDisplayName = renameArgs.displayName;
   } else if (cmdType == Command::C_AUTH) {
     if (state != START && state != AUTH) {
       io::printInternalError("Already authorized try another command or message with use of /help.");
@@ -57,7 +57,7 @@ void TCP_Session::HandleCommand(Command & cmd, TCP_Packet & sentPacket, TCP_Tran
     Command::AUTH authArgs = cmd.GetAuthArgs();
     sentPacket.SetAuthPacket(authArgs.username, authArgs.displayName, authArgs.secret);
     sentPacket.WritePacketContent();
-    displayName = authArgs.displayName;
+    clientDisplayName = authArgs.displayName;
     transmission.SendPacket(sentPacket);
     transmission.SetWaitingForReply();
   } else if(cmdType == Command::C_JOIN){
@@ -66,7 +66,7 @@ void TCP_Session::HandleCommand(Command & cmd, TCP_Packet & sentPacket, TCP_Tran
       return;
     }
     Command::JOIN joinArgs = cmd.GetJoinArgs();
-    sentPacket.SetJoinPacket(joinArgs.channelId, displayName);
+    sentPacket.SetJoinPacket(joinArgs.channelId, clientDisplayName);
     sentPacket.WritePacketContent();
     transmission.SendPacket(sentPacket);
     transmission.SetWaitingForReply();
@@ -77,7 +77,7 @@ void TCP_Session::HandleCommand(Command & cmd, TCP_Packet & sentPacket, TCP_Tran
       return;
     }
     Command::MSG msgArgs = cmd.GetMsgArgs();
-    sentPacket.SetMsgPacket(displayName, msgArgs.msg);
+    sentPacket.SetMsgPacket(clientDisplayName, msgArgs.msg);
     sentPacket.WritePacketContent();
     transmission.SendPacket(sentPacket);
   }

@@ -19,15 +19,21 @@ int main(int argc, char* argv[]){
 
   Args args = parse_server_args(argc, argv);
 
-  int sockfd = prepareWelcomeSocket(args);
-
-  if(args.socketType == SOCK_DGRAM){
-    UDP_DemoServer_loop(args, sockfd);
-  } else {
-    TCP_DemoServer_loop(sockfd);
-  }
-
-  close(sockfd);
+  int sockfd;
+//  int pid = fork();
+//  if(pid == 0) { // new process
+    args.socketType = SOCK_DGRAM;
+    sockfd = prepareWelcomeSocket(args);
+    UDP_Server_loop(args, sockfd);
+//    close(sockfd);
+//    exit(EXIT_SUCCESS);
+//  } else if(pid > 0){
+//    args.socketType = SOCK_STREAM;
+//    sockfd = prepareWelcomeSocket(args);
+//    TCP_Server_loop(sockfd);
+//  } else{
+//    io::exitInternalError("fork failed");
+//  }
 
   return 0;
 }

@@ -35,6 +35,13 @@ std::string str::getTCPMessage(std::string & input) {
   return "";
 }
 
+std::string str::getShorterString(const std::string &input, uint32_t newLength){
+  std::string msgShort = input;
+  if(msgShort.length() > newLength)
+    msgShort.resize(newLength);
+  return msgShort;
+}
+
 std::string str::readWordOrCRLF(const std::string & input, int &index) {
   std::string word;
   int start_index = index;

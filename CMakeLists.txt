@@ -14,10 +14,10 @@ file(GLOB_RECURSE SOURCES ${SOURCE_DIR}/*.cpp)
 file(GLOB_RECURSE HEADERS ${INCLUDE_DIR}/*.h)
 
 set(SOURCES_CLIENT ${SOURCES})
-set(SOURCES_DEMO_SERVER ${SOURCES})
+set(SOURCES_SERVER ${SOURCES})
 
-list(FILTER SOURCES_CLIENT EXCLUDE REGEX "${SOURCE_DIR}/ipk24chat-demo-server.cpp")
-list(FILTER SOURCES_DEMO_SERVER EXCLUDE REGEX "${SOURCE_DIR}/ipk24chat-client.cpp")
+list(FILTER SOURCES_CLIENT EXCLUDE REGEX "${SOURCE_DIR}/ipk24chat-server.cpp")
+list(FILTER SOURCES_SERVER EXCLUDE REGEX "${SOURCE_DIR}/ipk24chat-client.cpp")
 
 add_executable(ipk24chat-client ${SOURCES_CLIENT} ${HEADERS})
-add_executable(ipk24chat-demo-server ${SOURCES_DEMO_SERVER} ${HEADERS})
+add_executable(ipk24chat-server ${SOURCES_SERVER} ${HEADERS})

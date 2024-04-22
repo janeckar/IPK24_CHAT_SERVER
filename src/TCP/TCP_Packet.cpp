@@ -308,7 +308,7 @@ void TCP_Packet::ReadPacketContent() {
 void TCP_Packet::PrintPacket() const {
   switch (type){
     case Packet::ERR:
-      io::printIncomingError(contents.at(0), contents.at(1));
+      io::printErrorMsg(contents.at(0), contents.at(1));
       break;
     case Packet::REPLY:
       io::printReply(result, contents.at(0));

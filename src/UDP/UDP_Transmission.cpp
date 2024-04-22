@@ -10,14 +10,13 @@
 #include <unistd.h>
 #include "../../include/UDP/UDP_Transmission.h"
 #include "../../include/IO.h"
-#include "../../include/UDP/UDP_Session.h"
 
 const string filename = "UDP_Transmission.cpp";
 
 UDP_Transmission::UDP_Transmission(const Args & args, int sock_fd) : udpRetransmissions{args.udp_retransmissions} {
   this->sockfd = sock_fd;
-  this->remoteHost = args.remoteHost;
-  this->remoteHostOld = args.remoteHost;
+  this->remoteHost = args.serverAddr;
+  this->remoteHostOld = args.serverAddr;
   recvBuffer.reserve(MAX_PACKET_LENGHT);
 }
 
@@ -29,10 +28,37 @@ UDP_Transmission::UDP_Transmission(struct sockaddr_in remote_host, uint16_t udp_
   recvBuffer.reserve(MAX_PACKET_LENGHT);
 }
 
+UDP_Transmission::~UDP_Transmission(){
+  close(sockfd);
+}
+
 void UDP_Transmission::SetPacketToBeSend(unique_ptr<UDP_Packet> packet) {
   sentPacket = std::move(packet);
   tries = udpRetransmissions + 1;
   sending = true;
+}
+
+bool UDP_Transmission::AppendToQueueOrSendPacketWithTries(unique_ptr<UDP_Packet> packet) {
+  if(IsWaitingAny()){
+    return false;
+  }
+  if(!IsSending()) {
+    SetPacketToBeSend(std::move(packet));
+    SendPacketWithTries();
+    return true;
+  } else{
+    packetsQueue.push(std::move(packet));
+    return false;
+  }
+}
+
+void UDP_Transmission::SendPacketFromQueueWithTries() {
+  if(packetsQueue.empty()){
+    return;
+  }
+  SetPacketToBeSend(std::move(packetsQueue.front()));
+  packetsQueue.pop();
+  SendPacketWithTries();
 }
 
 void UDP_Transmission::SetWaitingAny() {
@@ -60,6 +86,18 @@ void UDP_Transmission::SendPacketWithTries() {
   SendPacket(sentPacket.get());
 }
 
+bool UDP_Transmission::ReceivePacketCheckAddr(){
+  if(!ReceivePacket()){
+    return false;
+  }
+  if(remoteHost.sin_addr.s_addr != remoteHostOld.sin_addr.s_addr){
+    io::printDbg("received packet with other host address than specified in " + filename);
+    remoteHost = remoteHostOld;
+    return false;
+  }
+  return true;
+}
+
 bool UDP_Transmission::ReceivePacket(){
   socklen_t length = sizeof(remoteHost);
   remoteHostOld = remoteHost; // saves state of server
@@ -68,11 +106,6 @@ bool UDP_Transmission::ReceivePacket(){
   ssize_t packet_length = recvfrom(sockfd, recvBuffer.data(), recvBuffer.size(), 0, (struct sockaddr*) &remoteHost, &length);
   if(packet_length == -1){
     io::printDbg("revcfrom failed in " + filename);
-    return false;
-  }
-  if(remoteHost.sin_addr.s_addr != remoteHostOld.sin_addr.s_addr){
-    io::printDbg("received packet with other server address than specified in " + filename);
-    remoteHost = remoteHostOld;
     return false;
   }
   recvBuffer.resize(packet_length);
@@ -94,7 +127,7 @@ bool UDP_Transmission::CheckDefaultServerSrcPort() {
 }
 
 bool UDP_Transmission::ReceivePacketCheckSrcPort() {
-  if(!ReceivePacket()){
+  if(!ReceivePacketCheckAddr()){
     return false;
   }
   if(!CheckSrcPort()){

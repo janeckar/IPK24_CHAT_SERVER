@@ -45,6 +45,7 @@ class UDP_Packet : public Packet {
     void AppendBoolToBuffer(bool value);
     void AppendStringToBuffer(string str);
   public:
+    virtual ~UDP_Packet() = default;
     [[nodiscard]] vector<unsigned char> GetBuffer() const { return buffer; };
     [[nodiscard]] uint16_t GetMsgId() const { return msg_id; };
     [[nodiscard]] uint8_t GetErrors() const { return errors; };

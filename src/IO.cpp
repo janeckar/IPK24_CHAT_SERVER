@@ -8,6 +8,7 @@
 #include <sstream>
 #include <poll.h>
 #include "../include/IO.h"
+#include "../include/Str.h"
 
 using namespace std;
 
@@ -17,56 +18,60 @@ void io::printInternalError(const std::string &errorMsg) {
   cerr << "ERR: " << errorMsg << endl;
 }
 
-void io::printIncomingError(const std::string &displayName, const std::string &messageContent) {
-  cerr << "ERR FROM " << displayName << ": " << messageContent << endl;
+void io::printErrorMsg(const std::string &displayName, const std::string &messageContent) {
+  string msgShort = str::getShorterString(messageContent, str::PRINT_LENGHT_OF_MSG_CONTENT);
+  cout << "ERR" << " DisplayName=" << displayName << " MessageContents=" << msgShort << "..." << endl;
 }
 
 void io::printMessage(const std::string &displayName, const std::string &messageContent) {
-  if(!debug) {
-    cout << displayName << ": " << messageContent << endl;
-  } else {
-    cerr << displayName << ": " << messageContent << endl;
-  }
+  string msgShort = str::getShorterString(messageContent, str::PRINT_LENGHT_OF_MSG_CONTENT);
+  cout << "MSG" << " DisplayName=" << displayName << " MessageContents=" << msgShort << "..." << endl;
 }
 
 void io::printReply(bool result, const std::string &reason) {
-  if(result){
-    cerr << "Success: " << reason << endl;
-  } else {
-    cerr << "Failure: " << reason << endl;
-  }
+  string msgShort = str::getShorterString(reason, str::PRINT_LENGHT_OF_MSG_CONTENT);
+  string strResult = result ? "Success" : "Failure";
+  cout << "REPLY" << " Result=" << strResult << " MessageContents=" << msgShort << "..." << endl;
 }
 
 void io::printConfirm(uint16_t refMsgID) {
-  cerr << "|CONFIRM|" << refMsgID << "|" << endl;
+  cout << "CONFIRM" << " Ref_MessageID=" << refMsgID << endl;
 }
 
 void io::printAuth(uint16_t msgID, const std::string &username, const std::string &secret, const std::string &displayName) {
-  cerr << "|AUTH|" << msgID << "| Username: " << username << ", Secret: " << secret << ", DisplayName: " << displayName << endl;
+  cout << "AUTH" << " MessageID=" << msgID << " Username=" << username << " Secret=" << secret << " DisplayName=" << displayName << endl;
 }
 
 void io::printAuth(const std::string &username, const std::string &secret, const std::string &displayName) {
-  cerr << "|AUTH|" << " Username: " << username << ", Secret: " << secret << ", DisplayName: " << displayName << endl;
+  cout << "AUTH" << " Username=" << username << " Secret=" << secret << "DisplayName=" << displayName << endl;
 }
 
 void io::printJoin(uint16_t msgID, const std::string &channelID, const std::string & displayName) {
-  cerr << "|JOIN|" << msgID << "| ChannelID: " << channelID << ", DisplayName: " << displayName << endl;
+  cout << "JOIN" << " MessageID=" << msgID << " ChannelID=" << channelID << " DisplayName=" << displayName << endl;
 }
 
 void io::printJoin(const std::string &channelID, const std::string & displayName) {
-  cerr << "|JOIN|" << " ChannelID: " << channelID << ", DisplayName: " << displayName << endl;
+  cout << "JOIN" << " ChannelID=" << channelID << " DisplayName=" << displayName << endl;
 }
 
 void io::printBye(uint16_t msgID) {
-  cerr << "|BYE|" << msgID << "|" << endl;
+  cout << "BYE" << " MessageID=" << msgID << endl;
 }
 
 void io::printBye() {
-  cerr << "|BYE|" << endl;
+  cout << "BYE" << endl;
 }
 
 void io::printSentPrefix() {
-  cerr << ">>";
+  cout << "SENT ";
+}
+
+void io::printRecvPrefix(){
+  cout << "RECV ";
+}
+
+void io::printAddress(sockaddr_in address){
+  cout << inet_ntoa(address.sin_addr) << ":" << ntohs(address.sin_port) << " | ";
 }
 
 void io::printCommandHelp(){

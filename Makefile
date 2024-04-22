@@ -17,7 +17,7 @@ OBJ = $(patsubst $(SDIR)/%.cpp, $(ODIR)/%.o, $(SRC))
 OBJ_CLIENT = $(filter-out $(ODIR)/ipk24chat-server.o, $(OBJ))
 OBJ_DEMO_SERVER = $(filter-out $(ODIR)/ipk24chat-client.o, $(OBJ))
 
-all: ipk24chat-server ipk24chat-client
+all: ipk24chat-server
 
 $(ODIR)/%.o: $(SDIR)/%.cpp $(DEPS)
 	$(MKDIR_Guard)
@@ -32,7 +32,7 @@ ipk24chat-server: $(OBJ_DEMO_SERVER)
 .PHONY: clean
 
 archive:
-	zip -r xjanec34.zip LICENSE Makefile README.md CHANGELOG.md src/ include/ test/ img/
+	zip -r xjanec34.zip LICENSE Makefile README.md CHANGELOG.md src/ include/ img/
 
 doxygen:
 	doxygen Doxyfile
@@ -41,4 +41,4 @@ clean:
 	rm -f $(ODIR)/*.o
 	rm -f $(ODIR)/*/*.o
 	rm -f ipk24chat-client
-	rm -f ipk24chat-demo-server
+	rm -f ipk24chat-server
