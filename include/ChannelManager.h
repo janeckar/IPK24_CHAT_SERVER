@@ -10,8 +10,9 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <memory>
-#include "UDP/UDP_Server_Session.h"
-#include "TCP/TCP_Server_Session.h"
+
+class UDP_Server_Session;
+class TCP_Server_Session;
 
 class ChannelManager {
   private:

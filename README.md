@@ -1,7 +1,7 @@
 # IPK24CHAT_server
 - Autor: Radek Janečka
 - email: xjanec34@stud.fit.vutbr.cz
-- datum: 27. 3. 2024
+- datum: 22. 4. 2024
 
 ##  Obsah
 - [1. Teorie](#1-teorie)
@@ -41,131 +41,23 @@ Třídy s označením Transmission a příznačnou předponou s typem transportn
 odesílání a příjímání paketů pro jednotlivé varianty transportních protokolů. Pro UDP variantu jsou zde navíc implementovány mechanismy pro 
 znovuzaslání paketů a počítání počtu pokusů o zaslaní.
 
-Třída Command se stará o zpracování příkazů od uživatele.
 
 ## 3. Implementace
-Pro asynchronní chování klienta bylo využito volání poll z hlavičkového souboru poll.h. Pomocí kterého je sledován standartní vstup a příchozí pakety,
-který je vytvořen před zahájením spojení. V implementaci je zajištěna kompatibilita se vstupem od uživatele, tak i přesměrování
-souboru na stdin a dokonce i přesměrování textového souboru pomocí roury. A navíc u TCP komunikace se pomocí toho volání lze dozvědět, že server uzavřel spojení pro
-nově příchozí pakety od serveru. 
+Pro asynchronní chování serveru bylo využito syst0mov0ho volání epoll z hlavičkového souboru sys/epoll.h. Pomocí kterého je sledován welcome socket a příchozí pakety
+v již otevřených spojení. 
 
 Zatím není ošetřen případ kdy by se mohlo stát, že send metoda odešle méně dat než bylo původně zamíšleno a tím může dojít nakonec ke ztrátě dat.
 
-Ukončení klienta v chybovém stavu je provedeno s návratovou hodnotou EXIT_FAILURE.
+Ukončení serveru pomocí signálu SIGINT. Dojde k ukončení všech spojení a až pak k ukončení serveru.
+
+TCP varianta není implementována.
+
+Server neposílá zprávy ostatním klientům při prvním napojení do kanálu a při odpojení klienta. Při změně kanálu je vše oznámeno.
 
 ## 4. Testování
-Testy byly provedeny s referenčním serverem. V síti FIT VUT, do které jsem se napojil pomocí Open VPN. Každý test níže obsahuje vstupy, které dostal 
-klient a co následně klient vypsal na výstup.
-### UDP - Běžná komunikace
-#### Vstup klienta:
-```text
-/auth xjanec34 valid-secret-with-some-randomness Temeraire
-/join trubadur
-zprava pro test
-/rename Marigold
-/join bard
-Na svou loutnu hral.
-```
-#### Očekávaný i Skutečný výstup:
-```text
-$ ./ipk24chat-client -t udp -s anton5.fit.vutbr.cz <test/no_error.txt
-Success: Authentication successful.
-Server: Temeraire joined trubadur.
-Success: Channel trubadur successfully joined.
-Server: Marigold joined bard.
-Success: Channel bard successfully joined.  
-```
+Bylo provedeno minimální testování mezi klientem a serverem.
 
-### UDP - První příkaz AUTH nemá validní secret
-#### Vstup klienta:
-```text
-/auth notvalid invalid_secret Temeraire
-/auth xjanec34 valid-secret-with-some-randomness Temeraire
-/join trubadur
-zprava pro test
-/rename Marigold
-/join bard
-Na svou loutnu hral.
-```
-#### Očekávaný i Skutečný výstup:
-```text
-$ ./ipk24chat-client -t udp -s anton5.fit.vutbr.cz <test/invalid_secret.txt
-ERR: Type '/help' for supported Commands.
-Success: Authentication successful.
-Server: Temeraire joined trubadur.
-Success: Channel trubadur successfully joined.
-Server: Marigold joined bard.
-Success: Channel bard successfully joined.  
-```
-
-### UDP - První příkaz AUTH má validní, ale špatný secret
-#### Vstup klienta:
-```text
-/auth notvalid invalid0secret Temeraire
-/auth xjanec34 valid-secret-with-some-randomness Temeraire
-/join trubadur
-zprava pro test
-/rename Marigold
-/join bard
-Na svou loutnu hral.
-```
-#### Očekávaný i Skutečný výstup:
-```text
-$ ./ipk24chat-client -t udp -s anton5.fit.vutbr.cz <test/bad_secret.txt
-Failure: Authentication failed - Provided user secret is not valid.
-Success: Authentication successful.
-Server: Temeraire joined discord.general.
-Server: Temeraire joined trubadur.
-Success: Channel trubadur successfully joined.
-Server: Marigold joined bard.
-Success: Channel bard successfully joined.  
-```
-
-### TCP - Běžná komunikace
-#### Vstup klienta:
-```text
-/auth xjanec34 valid-secret-with-some-randomness Temeraire
-/join trubadur
-zprava pro test
-/rename Marigold
-/join bard
-Na svou loutnu hral.
-```
-#### Očekávaný i Skutečný výstup:
-```text
-$ ./ipk24chat-client -t tcp -s anton5.fit.vutbr.cz <test/no_error.txt
-Success: Authentication successful.
-Server: Temeraire joined discord.general.
-Server: Temeraire joined trubadur.
-Success: Channel trubadur successfully joined.
-Server: Marigold joined bard.
-Success: Channel bard successfully joined.
-```
-
-### TCP - První příkaz AUTH nemá validní secret
-#### Vstup klienta:
-```text
-/auth notvalid invalid_secret Temeraire
-/auth xjanec34 valid-secret-with-some-randomness Temeraire
-/join trubadur
-zprava pro test
-/rename Marigold
-/join bard
-Na svou loutnu hral.
-```
-#### Očekávaný i Skutečný výstup:
-```text
-$ ./ipk24chat-client -t tcp -s anton5.fit.vutbr.cz <test/invalid_secret.txt
-ERR: Type '/help' for supported Commands.
-Success: Authentication successful.
-Server: Temeraire joined discord.general.
-Success: Channel trubadur successfully joined.
-Server: Temeraire joined trubadur.
-Server: Marigold joined bard.
-Success: Channel bard successfully joined.
-```
 ## Literatura
 Kerrisk, M. _poll(2)_ [online]. Revidováno 22. 12. 2023 [cit. 1. 4. 2024]. Dostupné z: https://man7.org/linux/man-pages/man2/poll.2.html
 
 _send(2)_ [online]. Revidováno 27. 4. 2020 [cit. 1. 4. 2024]. Dostupné z: https://man.freebsd.org/cgi/man.cgi?query=send&sektion=2&apropos=0&manpath=FreeBSD+14.0-RELEASE+and+Ports
-

@@ -22,11 +22,11 @@ class Session {
         EXIT  = 6
     };
   protected:
-    std::string displayName;
+    std::string clientDisplayName;
     State state = START;
   public:
-    [[nodiscard]] std::string GetDisplayName() const { return displayName; };
-    void SetDisplayName(const std::string & display_name) { displayName = display_name; };
+    [[nodiscard]] std::string GetDisplayName() const { return clientDisplayName; };
+    void SetDisplayName(const std::string & display_name) { clientDisplayName = display_name; };
     [[nodiscard]] State GetState() const { return state; };
     void SetState(State nextState) { state = nextState; };
 };

@@ -13,13 +13,16 @@
 // protected
 
 void UDP_Server_Session::SetTimer(){
-  uint16_t milliSeconds = udpTransmission.GetUdpRetransmissions();
-  itimerspec new_value{}, cur_value{};
-  uint16_t seconds = milliSeconds / 1000;
-  uint32_t nanoSeconds = (milliSeconds % 1000) * 1000;
-  new_value.it_value = {.tv_sec = seconds, .tv_nsec = nanoSeconds};
-  new_value.it_interval = {.tv_sec = seconds, .tv_nsec = nanoSeconds};
-  timerfd_settime(timerFd, TFD_TIMER_ABSTIME, &new_value, &cur_value);
+  if(!activeTimer) {
+    uint16_t milliSeconds = udpTimeout;
+    itimerspec new_value{}, cur_value{};
+    uint16_t seconds = milliSeconds / 1000;
+    uint32_t nanoSeconds = (milliSeconds % 1000) * 1'000'000;
+    new_value.it_value = {.tv_sec = seconds, .tv_nsec = nanoSeconds};
+    new_value.it_interval = {.tv_sec = seconds, .tv_nsec = nanoSeconds};
+    timerfd_settime(timerFd, TFD_TIMER_ABSTIME, &new_value, &cur_value);
+    activeTimer = true;
+  }
 }
 
 unique_ptr<UDP_REPLY_Packet> UDP_Server_Session::CreateReplyPacket(bool result, uint16_t refMsgId, const string &msg){
@@ -29,35 +32,64 @@ unique_ptr<UDP_REPLY_Packet> UDP_Server_Session::CreateReplyPacket(bool result, 
   return replyPacket;
 }
 
-void UDP_Server_Session::DisarmTimer(){
-  itimerspec new_value{}, cur_value{};
-  timerfd_settime(timerFd, TFD_TIMER_ABSTIME, &new_value, &cur_value);
+void UDP_Server_Session::SilenceTimer(){
+  uint64_t junk;
+  read(timerFd, &junk, sizeof(junk));
 }
 
-void UDP_Server_Session::SendAndPrintByePacket(){
+void UDP_Server_Session::DisarmTimer(){
+  //if(activeTimer){} TODO there it maybe is happening
+  //SilenceTimer();
+  itimerspec new_value{}, cur_value{};
+  timerfd_settime(timerFd, TFD_TIMER_ABSTIME, &new_value, &cur_value);
+  activeTimer = false;
+}
+
+void UDP_Server_Session::SendAndPrintByePacket(ChannelManager & channelManager, const shared_ptr<UDP_Server_Session> & session){
   state = BYE;
   auto byePacket = CreateByePacket();
   PrintSentPacket(byePacket.get());
-  udpTransmission.ClearWaitingForReply();
+  channelManager.Unsubscribe(channelID, session);
+  udpTransmission.ClearPacketQueue();
   udpTransmission.SetPacketToBeSend(std::move(byePacket));
   udpTransmission.SendPacketWithTries();
   SetTimer();
 }
 
-void UDP_Server_Session::SendErrorPacket(const string & errMsg){
+void UDP_Server_Session::SendErrorPacket(const string & errMsg, ChannelManager & channelManager, const shared_ptr<UDP_Server_Session> & session){
   state = ERROR;
   auto errorPacket = CreateErrPacket(errMsg);
-  udpTransmission.ClearWaitingForReply();
+  udpTransmission.ClearPacketQueue();
+  channelManager.Unsubscribe(channelID, session);
   udpTransmission.SetPacketToBeSend(std::move(errorPacket));
   udpTransmission.SendPacketWithTries();
   SetTimer();
 }
 
-void UDP_Server_Session::PrintAndSendErrorPacket(const std::string & errMsg){
+void UDP_Server_Session::SendAndPrintMsgPacket(const string & displayName, const string & Msg){
+  auto msgPacket = CreateMsgPacket(displayName, Msg);
+  if(udpTransmission.IsPacketQueueEmpty()){
+    PrintSentPacket(msgPacket.get());
+  }
+  udpTransmission.AppendToQueueOrSendPacketWithTries(std::move(msgPacket));
+  SetTimer();
+}
+
+void UDP_Server_Session::SendAndPrintReplyPacket(bool result, uint16_t refMsgID, const string &msg) {
+  auto replyPacket = CreateReplyPacket(result, refMsgID, msg);
+  if(udpTransmission.IsPacketQueueEmpty()){
+    PrintSentPacket(replyPacket.get());
+  }
+  udpTransmission.AppendToQueueOrSendPacketWithTries(std::move(replyPacket));
+  SetTimer();
+}
+
+void UDP_Server_Session::SendAndPrintErrorPacket(const std::string & errMsg, ChannelManager & channelManager, const shared_ptr<UDP_Server_Session> & session){
   state = ERROR;
   auto errorPacket = CreateErrPacket(errMsg);
   PrintSentPacket(errorPacket.get());
-  udpTransmission.ClearWaitingForReply();
+  channelManager.Unsubscribe(channelID, session);
+  udpTransmission.ClearPacketQueue();
   udpTransmission.SetPacketToBeSend(std::move(errorPacket));
   udpTransmission.SendPacketWithTries();
   SetTimer();
@@ -73,11 +105,13 @@ void UDP_Server_Session::PrepareExit(FDesc & filedesc){
   DisarmTimer();
   epoll_rm(filedesc.epollfd, timerFd);
   filedesc.timers.erase(timerFd);
+  close(timerFd);
   epoll_rm(filedesc.epollfd, udpTransmission.GetSocketFD());
+  close(udpTransmission.GetSocketFD());
   filedesc.udpSockets.erase(udpTransmission.GetSocketFD());
 }
 
-void UDP_Server_Session::ProcessAnyPacketWithoutConfirm(UDP_Packet* recvPacket, UDP_Transmission* transmission) { // TODO maybe reset timer in there
+void UDP_Server_Session::ProcessAnyPacketWithoutConfirm(UDP_Packet* recvPacket, UDP_Transmission* transmission) {
   if(transmission != nullptr)
     UDP_Session::ProcessAnyPacketWithoutConfirm(recvPacket, *transmission);
   else
@@ -86,8 +120,8 @@ void UDP_Server_Session::ProcessAnyPacketWithoutConfirm(UDP_Packet* recvPacket, 
 
 // public
 
-UDP_Server_Session::UDP_Server_Session(struct sockaddr_in remote_host, uint16_t udp_retransmission, int sock_fd)
-        : udpTransmission(remote_host, udp_retransmission, sock_fd){
+UDP_Server_Session::UDP_Server_Session(struct sockaddr_in remote_host, uint16_t udp_retransmission, int udp_timeout, int sock_fd)
+        : udpTransmission(remote_host, udp_retransmission, sock_fd), udpTimeout(udp_timeout) {
   timerFd = timerfd_create(CLOCK_MONOTONIC, 0); // TODO check if there cannot be any bug with not releasing the transmission sock
   if(timerFd == -1){
     io::exitInternalError("timer_create failed.");
@@ -98,7 +132,7 @@ UDP_Server_Session::~UDP_Server_Session() {
   close(timerFd);
 }
 
-shared_ptr<UDP_Server_Session> UDP_Server_Session::HandleConnectionPacket(UDP_Transmission &welcome_transmission, FDesc & filedesc, ChannelManager & channelManager) {
+shared_ptr<UDP_Server_Session> UDP_Server_Session::HandleConnectionPacket(UDP_Transmission &welcome_transmission, int udp_timeout, FDesc & filedesc, ChannelManager & channelManager) {
   if(!welcome_transmission.ReceivePacket()){
     return nullptr;
   }
@@ -107,13 +141,13 @@ shared_ptr<UDP_Server_Session> UDP_Server_Session::HandleConnectionPacket(UDP_Tr
     auto recvPacket =  UDP_Session::ReadIncomingPacket(welcome_transmission.GetReceivedBuffer());
     int newSock = createUDPConnectionSocket();
     ptrsession = make_shared<UDP_Server_Session>(welcome_transmission.GetRemoteHostAddress(),
-                                                      welcome_transmission.GetUdpRetransmissions(), newSock);
+                                                      welcome_transmission.GetUdpRetransmissions(), udp_timeout, newSock);
     filedesc.udpSockets[newSock] = ptrsession;
     epoll_add(filedesc.epollfd, newSock, EPOLLIN);
     int timerfd = ptrsession->GetTimerfd();
     filedesc.timers[timerfd] = ptrsession;
     epoll_add(filedesc.epollfd, timerfd, EPOLLIN);
-    channelManager.Subscribe(ptrsession->GetChannel(), ptrsession);
+    channelManager.Subscribe(ptrsession->GetChannelID(), ptrsession);
 
     auto packetType = recvPacket->GetPacketType();
     if(!(recvPacket->GetErrors() & UDP_Packet::Errors::E_MISSING_MSG_ID) && packetType != Packet::CONFIRM){
@@ -122,7 +156,7 @@ shared_ptr<UDP_Server_Session> UDP_Server_Session::HandleConnectionPacket(UDP_Tr
     if(recvPacket->AnyError()){ // send error
       io::printInternalError(recvPacket->StrError());
       if(packetType != Packet::CONFIRM)
-        ptrsession->SendErrorPacket(recvPacket->StrError());
+        ptrsession->SendErrorPacket(recvPacket->StrError(), channelManager, ptrsession);
       else
         ptrsession->SetState(EXIT);
     }
@@ -130,14 +164,10 @@ shared_ptr<UDP_Server_Session> UDP_Server_Session::HandleConnectionPacket(UDP_Tr
       auto authPacket = dynamic_cast<UDP_AUTH_Packet*>(recvPacket.get());
       ptrsession->SetDisplayName(authPacket->GetDisplayName());
       ptrsession->SetState(Session::State::OPEN);
-      string msg = "Successfully authorized user: " + authPacket->GetUsername() + "with displayName: " + authPacket->GetDisplayName();
-      auto replyPacket = ptrsession->CreateReplyPacket(true, authPacket->GetMsgId(), msg);
-      ptrsession->PrintSentPacket(replyPacket.get());
-      ptrsession->GetTransmission().SetPacketToBeSend(std::move(replyPacket));
-      ptrsession->GetTransmission().SendPacketWithTries();
-      ptrsession->SetTimer();
+      string msg = "Successfully authorized user: " + authPacket->GetUsername() + " with displayName: " + authPacket->GetDisplayName();
+      ptrsession->SendAndPrintReplyPacket(true, authPacket->GetMsgId(), msg);
     } else {
-      ptrsession->PrintAndSendErrorPacket("First message should be AUTH packet.");
+      ptrsession->SendAndPrintErrorPacket("First message should be AUTH packet.", channelManager, ptrsession);
     }
   } catch(const std::logic_error & e){  // handle error not known packet
     io::printInternalError(e.what());
@@ -155,7 +185,7 @@ void UDP_Server_Session::HandleSessionAuth() {
   UDP_Session::HandleSessionAuth(udpTransmission);
 }
 
-void UDP_Server_Session::HandleSessionAuthorized() {
+void UDP_Server_Session::HandleSessionAuthorized(ChannelManager & channelManager, const shared_ptr<UDP_Server_Session> & session) {
   if(!udpTransmission.ReceivePacketCheckSrcPort()) {
     return;
   }
@@ -166,40 +196,99 @@ void UDP_Server_Session::HandleSessionAuthorized() {
       ProcessAnyPacketWithoutConfirm(packet.get());
     }
     if (packet->AnyError()) {
-      PrintAndSendErrorPacket(packet->StrError());
+      SendAndPrintErrorPacket(packet->StrError(), channelManager, session);
     } else if (packetType == Packet::Type::CONFIRM) { // CONFIRM packet received
       if (packet->GetMsgId() > msgId) { // refMsgId not corresponding to any sent packet
-        PrintAndSendErrorPacket("Received CONFIRM packet not referencing any sent packet.");
+        SendAndPrintErrorPacket("Received CONFIRM packet not referencing any sent packet.", channelManager, session);
       } else if (packet->GetMsgId() == udpTransmission.GetSentPacketMsgID()) {
         udpTransmission.ClearPacketToBeSent();
+        PrintReceivedPacket(packet.get());
+        DisarmTimer();
+        udpTransmission.SendPacketFromQueueWithTries();
       }
     } else if (packetType == Packet::Type::JOIN) {
       auto joinPacket = dynamic_cast<UDP_JOIN_Packet *>(packet.get());
-      if (replyPacket->GetRefMsgId() > udpTransmission.GetSentPacketMsgID()) {
-        PrintAndSendErrorPacket("REPLY packet not referencing JOIN packet.");
-      } else if (replyPacket->GetRefMsgId() == udpTransmission.GetSentPacketMsgID()) {
-        udpTransmission.ClearWaitingForReply();
-        udpTransmission.ClearPacketToBeSent();
+      //TODO send left messages
+      channelManager.Unsubscribe(channelID, session);
+      auto udpSessions = channelManager.GetUDPSessionsInChannel(channelID);
+      for (const auto &udpSession: udpSessions) {
+        udpSession->SendAndPrintMsgPacket(serverDisplayName, clientDisplayName + " has left " + channelID + "."); // TODO create new method which will add packet to be send to a queue if some packet is already sending
       }
-    } else if (packetType == Packet::Type::ERR) {
-      SendByePacket(udpTransmission);
+      //TODO same thing for TCP
+      clientDisplayName = joinPacket->GetDisplayName();
+      channelID = joinPacket->GetChannelId();
+      udpSessions = channelManager.GetUDPSessionsInChannel(channelID);
+      for (const auto &udpSession: udpSessions) {
+        udpSession->SendAndPrintMsgPacket(serverDisplayName, clientDisplayName + " has joined " + channelID + "."); // TODO create new method which will add packet to be send to a queue if some packet is already sending
+      }
+      //TODO same thing for TCP
+      channelManager.Subscribe(channelID, session);
+      //TODO create and send reply packet in reply for the join packet
+      SendAndPrintReplyPacket(true, joinPacket->GetMsgId(), "Joined channel " + channelID + ".");
+
+    } else if(packetType == Packet::Type::MSG){
+      auto msgPacket = dynamic_cast<UDP_MSG_Packet*>(packet.get());
+      clientDisplayName = msgPacket->GetDislayName();
+      auto udpSessions = channelManager.GetUDPSessionsInChannel(channelID);
+      udpSessions.erase(session);
+      for (const auto &udpSession: udpSessions) {
+        udpSession->SendAndPrintMsgPacket(clientDisplayName, msgPacket->GetMsgContents());
+      }
+      //TODO repost messages for tcp protocol
+
+    } else if(packetType == Packet::Type::ERR) {
+      SendAndPrintByePacket(channelManager, session);
     } else if(packetType == Packet::Type::BYE) {
       PrepareEnd();
-    } else if (packetType != Packet::Type::MSG) { // received unexpected packet
-      PrintAndSendErrorPacket("Got packet " + Packet::type_str.at(packetType) + ", expected MSG, REPLY, CONFIRM or ERR packet.");
+    } else { // received unexpected packet
+      SendAndPrintErrorPacket(
+              "Got packet " + Packet::type_str.at(packetType) + ", expected MSG, REPLY, CONFIRM or ERR packet.", channelManager, session);
     }
   } catch (const std::logic_error &e) { // UNKNOWN Packet
     io::printDbg(e.what());
-    PrintAndSendErrorPacket("Unknown packet was received.");
+    SendAndPrintErrorPacket("Unknown packet was received.", channelManager, session);
   }
 }
 
 void UDP_Server_Session::HandleSessionError() {
-  UDP_Session::HandleSessionError(udpTransmission);
+  if(!udpTransmission.ReceivePacketCheckSrcPort()) {
+    return;
+  }
+  try { // checking received packets
+    auto packet = ReadIncomingPacket(udpTransmission.GetReceivedBuffer());
+    Packet::Type packetType = packet->GetPacketType();
+    if (!(UDP_Packet::Errors::E_MISSING_MSG_ID & packet->GetErrors()) && packetType != Packet::Type::CONFIRM) {
+      ProcessAnyPacketWithoutConfirm(packet.get());
+    } else if(!packet->AnyError()) { // CONFIRM packet received
+      PrintReceivedPacket(packet.get());
+      if (packet->GetMsgId() == udpTransmission.GetSentPacketMsgID()) {
+        SendByePacket(udpTransmission);
+      }
+    }
+  } catch (const std::logic_error &e) { // UNKNOWN Packet
+    io::printDbg(e.what());
+  }
 }
 
 void UDP_Server_Session::HandleSessionBye() {
-  UDP_Session::HandleSessionBye(udpTransmission);
+  if(!udpTransmission.ReceivePacketCheckSrcPort()) {
+    return;
+  }
+  try { // checking received packets
+    auto packet = ReadIncomingPacket(udpTransmission.GetReceivedBuffer());
+    Packet::Type packetType = packet->GetPacketType();
+    if (!(UDP_Packet::Errors::E_MISSING_MSG_ID & packet->GetErrors()) && packetType != Packet::Type::CONFIRM) {
+      ProcessAnyPacketWithoutConfirm(packet.get());
+    } else if(!packet->AnyError()){ // CONFIRM packet received
+      PrintReceivedPacket(packet.get());
+      if (packet->GetMsgId() == udpTransmission.GetSentPacketMsgID()) {
+        udpTransmission.ClearPacketToBeSent();
+        PrepareEnd();
+      }
+    }
+  } catch (const std::logic_error &e) { // UNKNOWN Packet
+    io::printDbg(e.what());
+  }
 }
 
 void UDP_Server_Session::HandleSessionEnd() {
@@ -207,6 +296,7 @@ void UDP_Server_Session::HandleSessionEnd() {
 }
 
 void UDP_Server_Session::HandleSessionTimeout(FDesc & filedesc) {
+  SilenceTimer();
   if(udpTransmission.IsSending()) {
     if(udpTransmission.IsGood()){
       udpTransmission.SendPacketWithTries();
@@ -223,12 +313,18 @@ void UDP_Server_Session::HandleSessionTimeout(FDesc & filedesc) {
       PrepareExit(filedesc);
     }
   } else {
-    throw std::logic_error("Timed out with nothing to wait for.");
+    DisarmTimer();
+    io::printInternalError("Timed out with nothing to wait for."); //TODO somehow resolve
   }
 }
 
-void UDP_Server_Session::HandleSigint() {
-  UDP_Session::HandleSigint(udpTransmission);
+void UDP_Server_Session::HandleSigint(ChannelManager & channelManager, FDesc & filedesc, const shared_ptr<UDP_Server_Session> & session) {
+  if (state == OPEN || state == AUTH) {
+    SendAndPrintByePacket(channelManager, session);
+  } else if(state == START) {
+    PrepareExit(filedesc); // maybe unnecessary
+  }
+  wasSigint = false;
 }
 
 void UDP_Server_Session::PrintReceivedPacket(UDP_Packet *receivedPacket) {

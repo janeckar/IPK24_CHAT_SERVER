@@ -147,39 +147,39 @@ void UDP_Server_loop(Args args, int welcome_sock) {
   int epollfd = epoll_create1(0);
   filedesc.epollfd = epollfd;
   if (epollfd == -1) {
-    // TODO close all file descriptors and dealocate or use shared poiters to the sessions
     io::exitInternalError("epoll_create1 failed");
   }
 
   if (epoll_add(epollfd, welcome_sock, EPOLLIN) == -1) {
-    // TODO close all file descriptors and dealocate or use shared poiters to the sessions
+    close(epollfd);
     io::exitInternalError("epoll_ctl failed");
   }
-
+  bool ended = false;
   int epollResult;
-  while (true) { // until sigint was not received and handled
+  while (!ended || !filedesc.udpSockets.empty()) { // until sigint was not received and handled
     epollResult = epoll_wait(epollfd, events, MAX_NUM_EVENTS, -1);
     if (wasSigint) {
-      // todo in all sessions which are opened send bye packet
-//      session.HandleSigint(transmission);
+      ended = true;
+      for (const auto &socketAndSession: filedesc.udpSockets) {
+        auto udpsession = socketAndSession.second;
+        udpsession->HandleSigint(channelManager, filedesc, udpsession);
+      }
     } else if (epollResult == -1) {
-      close(welcome_sock); // todo close all other descriptors
+      close(epollfd);
       io::exitInternalError("poll function failed.");
     }
     // some of the file descriptors is ready to be read
     for (unsigned int i = 0; i < epollResult; i++) {
       if (!(events[i].events & EPOLLIN)) {
-        io::exitInternalError("events returned not EPOLLIN");
+        break;
       }
       if (events[i].data.fd == welcome_sock) { // receive new connection packet
-        UDP_Server_Session::HandleConnectionPacket(w_transmission, filedesc);
+        UDP_Server_Session::HandleConnectionPacket(w_transmission, args.udp_timeout, filedesc, channelManager);
       } else if (filedesc.udpSockets.find(events[i].data.fd) != filedesc.udpSockets.end()) { // handle received packet
         auto session = filedesc.udpSockets.at(events[i].data.fd);
         auto sessionState = session->GetState();
-//        if (sessionState == Session::START || sessionState == Session::AUTH) {
-//          session.HandleSessionStart(transmission); }
         if (sessionState == Session::OPEN) {
-          session->HandleSessionAuthorized();
+          session->HandleSessionAuthorized(channelManager, session);
         } else if (sessionState == Session::ERROR) {
           session->HandleSessionError();
         } else if (sessionState == Session::BYE) {
@@ -193,6 +193,7 @@ void UDP_Server_loop(Args args, int welcome_sock) {
       }
     }
   }
+  close(epollfd);
 }
 
 

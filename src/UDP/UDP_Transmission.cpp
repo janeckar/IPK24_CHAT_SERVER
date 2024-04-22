@@ -38,6 +38,29 @@ void UDP_Transmission::SetPacketToBeSend(unique_ptr<UDP_Packet> packet) {
   sending = true;
 }
 
+bool UDP_Transmission::AppendToQueueOrSendPacketWithTries(unique_ptr<UDP_Packet> packet) {
+  if(IsWaitingAny()){
+    return false;
+  }
+  if(!IsSending()) {
+    SetPacketToBeSend(std::move(packet));
+    SendPacketWithTries();
+    return true;
+  } else{
+    packetsQueue.push(std::move(packet));
+    return false;
+  }
+}
+
+void UDP_Transmission::SendPacketFromQueueWithTries() {
+  if(packetsQueue.empty()){
+    return;
+  }
+  SetPacketToBeSend(std::move(packetsQueue.front()));
+  packetsQueue.pop();
+  SendPacketWithTries();
+}
+
 void UDP_Transmission::SetWaitingAny() {
   waitingAny = true;
   tries = udpRetransmissions + 1;

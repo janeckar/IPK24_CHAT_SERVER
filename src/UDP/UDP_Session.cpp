@@ -23,7 +23,7 @@ void UDP_Session::HandleCommand(Command & cmd, UDP_Transmission &transmission) {
     io::printInternalError("Type '/help' for supported Commands.");
   } else if (cmdType == Command::C_RENAME) { // Handle rename command
     auto renameArgs = cmd.GetRenameArgs();
-    displayName = renameArgs.displayName;
+    clientDisplayName = renameArgs.displayName;
   } else if (cmdType == Command::C_AUTH) {
     if (state != START && state != AUTH) {
       io::printInternalError("Already authorized try another command or message with use of /help.");
@@ -310,7 +310,7 @@ void UDP_Session::PrintAndSendErrorPacket(const std::string & errMsg, UDP_Transm
 void UDP_Session::ProcessAnyPacketWithoutConfirm(UDP_Packet* recvPacket, UDP_Transmission & transmission) {
   if(receivedMsgIDs.find(recvPacket->GetMsgId()) == receivedMsgIDs.end()){
     SetLastReceivedMsgID(recvPacket->GetMsgId());
-    UDP_Session::PrintReceivedPacket(recvPacket);
+    PrintReceivedPacket(recvPacket);
   }
   auto confPacket = CreateConfirmPacket(recvPacket->GetMsgId());
   transmission.SendPacket(confPacket.get());
@@ -329,18 +329,25 @@ unique_ptr<UDP_AUTH_Packet> UDP_Session::CreateAuthPacket(const std::string &use
   msgId++;
   auto auth_packet = make_unique<UDP_AUTH_Packet>(msgId, username, display_name, secret);
   auth_packet->WritePacketContent();
-  displayName = display_name;
+  clientDisplayName = display_name;
   return auth_packet;
 }
 
 unique_ptr<UDP_JOIN_Packet> UDP_Session::CreateJoinPacket(const std::string &channelID) {
   msgId++;
-  auto join_packet = make_unique<UDP_JOIN_Packet>(msgId, channelID, displayName);
+  auto join_packet = make_unique<UDP_JOIN_Packet>(msgId, channelID, clientDisplayName);
   join_packet->WritePacketContent();
   return join_packet;
 }
 
 unique_ptr<UDP_MSG_Packet> UDP_Session::CreateMsgPacket(const std::string &msg) {
+  msgId++;
+  auto msg_packet = make_unique<UDP_MSG_Packet>(msgId, clientDisplayName, msg);
+  msg_packet->WritePacketContent();
+  return msg_packet;
+}
+
+unique_ptr<UDP_MSG_Packet> UDP_Session::CreateMsgPacket(const std::string & displayName, const std::string &msg) {
   msgId++;
   auto msg_packet = make_unique<UDP_MSG_Packet>(msgId, displayName, msg);
   msg_packet->WritePacketContent();
@@ -349,7 +356,7 @@ unique_ptr<UDP_MSG_Packet> UDP_Session::CreateMsgPacket(const std::string &msg) 
 
 unique_ptr<UDP_ERR_Packet> UDP_Session::CreateErrPacket(const std::string &errmsg) {
   msgId++;
-  auto err_packet = make_unique<UDP_ERR_Packet>(msgId, displayName, errmsg);
+  auto err_packet = make_unique<UDP_ERR_Packet>(msgId, clientDisplayName, errmsg);
   err_packet->WritePacketContent();
   return err_packet;
 }

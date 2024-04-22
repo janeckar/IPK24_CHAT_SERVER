@@ -25,7 +25,7 @@ void io::printErrorMsg(const std::string &displayName, const std::string &messag
 
 void io::printMessage(const std::string &displayName, const std::string &messageContent) {
   string msgShort = str::getShorterString(messageContent, str::PRINT_LENGHT_OF_MSG_CONTENT);
-  cout << "MSG" << " DisplayName=" << displayName << "MessageContents=" << msgShort << "..." << endl;
+  cout << "MSG" << " DisplayName=" << displayName << " MessageContents=" << msgShort << "..." << endl;
 }
 
 void io::printReply(bool result, const std::string &reason) {
@@ -35,7 +35,7 @@ void io::printReply(bool result, const std::string &reason) {
 }
 
 void io::printConfirm(uint16_t refMsgID) {
-  cout << "CONFIRM" << "Ref_MessageID=" << refMsgID << endl;
+  cout << "CONFIRM" << " Ref_MessageID=" << refMsgID << endl;
 }
 
 void io::printAuth(uint16_t msgID, const std::string &username, const std::string &secret, const std::string &displayName) {
@@ -63,11 +63,11 @@ void io::printBye() {
 }
 
 void io::printSentPrefix() {
-  cout << "SENT";
+  cout << "SENT ";
 }
 
 void io::printRecvPrefix(){
-  cout << "RECV";
+  cout << "RECV ";
 }
 
 void io::printAddress(sockaddr_in address){

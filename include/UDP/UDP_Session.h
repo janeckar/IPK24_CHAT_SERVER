@@ -30,6 +30,7 @@ class UDP_Session : public Session {
     unique_ptr<UDP_AUTH_Packet> CreateAuthPacket(const string & username, const string & display_name, const string & secret);
     unique_ptr<UDP_JOIN_Packet> CreateJoinPacket(const string & channelID);
     unique_ptr<UDP_MSG_Packet> CreateMsgPacket(const string & msg);
+    unique_ptr<UDP_MSG_Packet> CreateMsgPacket(const std::string & displayName, const std::string &msg);
     unique_ptr<UDP_ERR_Packet> CreateErrPacket(const string & errmsg);
     unique_ptr<UDP_BYE_Packet> CreateByePacket();
     unique_ptr<UDP_CONFIRM_Packet> CreateConfirmPacket(uint16_t refMsgId);

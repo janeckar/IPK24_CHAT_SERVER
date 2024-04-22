@@ -14,6 +14,7 @@
 #include <netdb.h>
 #include <vector>
 #include <memory>
+#include <queue>
 #include "../helpful_functions.h"
 #include "UDP_Packet.h"
 
@@ -24,6 +25,7 @@ class UDP_Transmission {
     const u_int16_t udpRetransmissions;
     vector<unsigned char> recvBuffer;
     unique_ptr<UDP_Packet> sentPacket = nullptr;
+    queue<unique_ptr<UDP_Packet>> packetsQueue;
     bool sending = false;
     bool waitingReply = false;
     bool waitingAny = false;
@@ -40,12 +42,21 @@ class UDP_Transmission {
     [[nodiscard]] bool IsSending() const { return sending; };
     [[nodiscard]] bool IsWaitingReply() const { return waitingReply; };
     [[nodiscard]] bool IsWaitingAny() const { return waitingAny; };
+    [[nodiscard]] bool IsPacketQueueEmpty() const { return packetsQueue.empty(); };
     void DecreseTries() { tries--; };
     void SetWaitingForReply() { waitingReply = true; };
     void ClearWaitingForReply() { waitingReply = false; };
     [[nodiscard]] bool IsGood() const { return tries > 0; };
     void SetPacketToBeSend(unique_ptr<UDP_Packet> packet);
     void ClearPacketToBeSent() { sending = false; };
+    /**
+     * @brief send or appends packet to queue
+     * @param packet to be send
+     * @return true if the packet was sent
+     */
+    bool AppendToQueueOrSendPacketWithTries(unique_ptr<UDP_Packet> packet);
+    void ClearPacketQueue() { packetsQueue = queue<unique_ptr<UDP_Packet>>(); };
+    void SendPacketFromQueueWithTries();
     void SetWaitingAny();
     void ClearWaitingAny() { waitingAny = false; };
     uint16_t GetSentPacketMsgID() { return sentPacket->GetMsgId(); };

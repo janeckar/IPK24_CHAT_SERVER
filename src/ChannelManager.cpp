@@ -8,6 +8,8 @@
 
 // public
 
+using namespace std;
+
 void ChannelManager::Subscribe(const string &channel, const std::shared_ptr<UDP_Server_Session> & session) {
   udpChannels[channel].insert(session);
 }
